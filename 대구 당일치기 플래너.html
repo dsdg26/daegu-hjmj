@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>대구 당일치기 플래너</title>
+<meta name="claude:search" content="친구와 떠나는 대구 1~2월 주말 당일치기 여행 플래너. 토요일 또는 일요일 날짜 선택, 인원 추가, 시간대별 일정 편집, 체크리스트 추가, 경비 N분의 1 정산 기능이 있다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#faf7f2;--card:#fff;--tx:#2a2622;--sub:#7a7268;--ac:#c8452d;--ac2:#fbe9e4;--bd:#e8e1d6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1917;--card:#262321;--tx:#f1ece4;--sub:#a39a8e;--ac:#ef6a50;--ac2:#3a2420;--bd:#3a3531}}
+:root[data-theme="dark"]{--bg:#1b1917;--card:#262321;--tx:#f1ece4;--sub:#a39a8e;--ac:#ef6a50;--ac2:#3a2420;--bd:#3a3531}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;line-height:1.5}
+.w{max-width:640px;margin:0 auto;padding:16px 14px 60px}
+h1{font-size:22px;margin:6px 0 2px}.s{color:var(--sub);font-size:13px;margin:0 0 14px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}
+.tabs button{flex:0 0 auto;padding:8px 14px;border-radius:20px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:14px}
+.tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.c h2{font-size:15px;margin:0 0 8px}
+input,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;min-width:0}
+.r{display:flex;gap:6px;align-items:center;margin:6px 0}.r input.g{flex:1}
+.b{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:8px 12px;font:inherit;font-size:14px}
+.b2{background:var(--ac2);color:var(--ac);border:0;border-radius:10px;padding:8px 12px;font:inherit;font-size:14px}
+.x{background:none;border:0;color:var(--sub);font-size:18px;padding:2px 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:7px 11px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:13px}
+.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.p{background:var(--ac2);color:var(--ac);padding:4px 10px;border-radius:14px;font-size:13px;display:inline-flex;gap:4px;align-items:center}
+.t{width:62px;text-align:center}.note{font-size:12px;color:var(--sub);margin:4px 0}
+.ck{display:flex;gap:8px;align-items:center;margin:5px 0}.ck input[type=checkbox]{width:18px;height:18px;accent-color:var(--ac)}
+.ck.d span{text-decoration:line-through;color:var(--sub)}
+.add{border:1.5px dashed var(--ac);border-radius:12px;padding:8px;margin-bottom:10px}
+.big{font-size:20px;font-weight:700;color:var(--ac)}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>🍎 대구 당일치기 플래너</h1>
+<p class="s">1~2월 · 토 또는 일 · 친구들과 하루 여행</p>
+<div class="tabs" id="tabs"></div>
+<div id="v"></div>
+</div>
+<script>
+var KEY="daegu-trip-v2";
+var REC=[["09:30","동대구역 도착","교통"],["10:30","근대골목·계산성당·약령시 산책","관광"],["12:00","점심: 납작만두·따로국밥·야끼우동 중 택1","식사"],["13:30","김광석다시그리기길 (벽화+카페)","관광"],["15:00","동성로 카페·쇼핑","쇼핑"],["17:00","앞산전망대 or 수성못 (해질녘 풍경)","관광"],["18:30","저녁: 서문시장 or 막창·찜갈비","식사"],["20:30","동대구역에서 귀가","교통"]];
+var CK=["신분증","보조배터리·충전기","두꺼운 패딩·핫팩","편한 운동화","KTX/SRT 왕복 예매","현금 약간 (시장용)","장갑·목도리"];
+var S;
+function def(){return{tab:0,date:"",members:["나","친구"],plan:REC.map(function(r){return[r[0],r[1],0]}),ck:CK.map(function(t){return{t:t,d:0}}),ex:[],memo:""};}
+try{S=JSON.parse(localStorage.getItem(KEY))||def();}catch(e){S=def();}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var NO={"2-6":1,"2-7":1};
+function days(){var o=[],N=["일","월","화","수","목","금","토"];for(var m=0;m<2;m++){for(var d=1;d<=31;d++){var dt=new Date(2027,m,d);if(dt.getMonth()!==m)break;var w=dt.getDay();if((w===6||w===0)&&!NO[(m+1)+"-"+d])o.push({v:(m+1)+"-"+d,l:(m+1)+"/"+d+"("+N[w]+")"});}}return o;}
+var TABS=["📅 날짜·인원","🗺️ 일정","✅ 체크리스트","💰 경비"];
+function draw(){var h="";TABS.forEach(function(t,i){h+='<button class="'+(S.tab===i?"on":"")+'" onclick="S.tab='+i+';save();draw()">'+t+'</button>'});document.getElementById("tabs").innerHTML=h;
+ document.getElementById("v").innerHTML=[pg0,pg1,pg2,pg3][S.tab]();}
+function pg0(){
+ var h='<div class="c"><h2>가는 날 고르기 (토·일)</h2><div class="chips">';
+ days().forEach(function(w){h+='<button class="chip '+(S.date===w.v?"on":"")+'" onclick="S.date=\''+w.v+'\';save();draw()">'+w.l+'</button>'});
+ h+='</div><p class="note">1~2월 대구는 춥고 건조해요. 방문 전 영업시간을 확인하세요.</p></div>';
+ h+='<div class="c"><h2>함께 가는 사람 ('+S.members.length+'명)</h2><div class="chips" style="margin-bottom:8px">';
+ S.members.forEach(function(m,i){h+='<span class="p">'+esc(m)+'<button class="x" onclick="S.members.splice('+i+',1);save();draw()">×</button></span>'});
+ h+='</div><div class="r"><input class="g" id="nm" placeholder="이름 입력" onkeydown="if(event.key===\'Enter\')addM()"><button class="b" onclick="addM()">추가</button></div></div>';
+ h+='<div class="c"><h2>메모</h2><div class="r"><input class="g" placeholder="출발 시간, 예약 정보 등" value="'+esc(S.memo)+'" onchange="S.memo=this.value;save()"></div></div>';
+ return h;}
+function addM(){var e=document.getElementById("nm"),v=e.value.trim();if(v){S.members.push(v);save();draw();}}
+function pg1(){
+ S.plan.sort(function(a,b){return a[0]<b[0]?-1:1});
+ var h='<div class="c"><h2>하루 일정'+(S.date?' · '+S.date.replace("-","/"):'')+'</h2>';
+ S.plan.forEach(function(it,i){h+='<div class="r"><input type="checkbox" '+(it[2]?"checked":"")+' onchange="S.plan['+i+'][2]=this.checked?1:0;save()"><input class="t" value="'+esc(it[0])+'" onchange="S.plan['+i+'][0]=this.value;save();draw()"><input class="g" value="'+esc(it[1])+'" onchange="S.plan['+i+'][1]=this.value;save()"><button class="x" onclick="S.plan.splice('+i+',1);save();draw()">×</button></div>'});
+ h+='<div class="r"><input class="t" id="tp" placeholder="14:00"><input class="g" id="np" placeholder="새 일정" onkeydown="if(event.key===\'Enter\')addI()"><button class="b" onclick="addI()">+</button></div></div>';
+ return h+'<button class="b2" onclick="if(confirm(\'추천 일정으로 되돌릴까요?\')){S.plan=REC.map(function(r){return[r[0],r[1],0]});save();draw()}">추천 일정으로 초기화</button>';}
+function addI(){var t=document.getElementById("tp").value||"12:00",n=document.getElementById("np").value.trim();if(n){S.plan.push([t,n,0]);save();draw();}}
+function pg2(){
+ var h='<div class="c"><h2>체크리스트</h2><div class="add"><div class="r" style="margin:0"><input class="g" id="ci" placeholder="+ 새 항목 추가 (예: 보조배터리)" onkeydown="if(event.key===\'Enter\')addC()"><button class="b" onclick="addC()">추가</button></div></div>';
+ S.ck.forEach(function(c,i){h+='<div class="ck '+(c.d?"d":"")+'"><input type="checkbox" '+(c.d?"checked":"")+' onchange="S.ck['+i+'].d=this.checked?1:0;save();draw()"><span style="flex:1">'+esc(c.t)+'</span><button class="x" onclick="S.ck.splice('+i+',1);save();draw()">×</button></div>'});
+ var d=S.ck.filter(function(c){return c.d}).length;
+ return h+'<p class="note">'+d+' / '+S.ck.length+' 완료</p></div>';}
+function addC(){var e=document.getElementById("ci"),v=e.value.trim();if(v){S.ck.unshift({t:v,d:0});save();draw();}}
+function pg3(){
+ var n=S.members.length||1,tot=0,paid={};S.members.forEach(function(m){paid[m]=0});
+ S.ex.forEach(function(e){tot+=e.a;paid[e.p]=(paid[e.p]||0)+e.a});
+ var h='<div class="c"><h2>경비 기록</h2><div class="r"><input class="g" id="en" placeholder="항목 (KTX, 점심…)"></div><div class="r"><input class="g" id="ea" type="number" inputmode="numeric" placeholder="금액(원)"><select id="ep">';
+ S.members.forEach(function(m){h+='<option>'+esc(m)+'</option>'});
+ h+='</select><button class="b" onclick="addE()">추가</button></div>';
+ S.ex.forEach(function(e,i){h+='<div class="r"><span style="flex:1">'+esc(e.n)+' <span class="note">'+esc(e.p)+' 결제</span></span><b>'+e.a.toLocaleString()+'원</b><button class="x" onclick="S.ex.splice('+i+',1);save();draw()">×</button></div>'});
+ h+='</div><div class="c"><h2>정산</h2><div class="big">총 '+tot.toLocaleString()+'원</div><p>1인당 <b>'+Math.round(tot/n).toLocaleString()+'원</b></p>';
+ S.members.forEach(function(m){var d=Math.round((paid[m]||0)-tot/n);h+='<div class="r"><span style="flex:1">'+esc(m)+'</span><span>'+(d>0?'받을 돈 '+d.toLocaleString()+'원':d<0?'보낼 돈 '+(-d).toLocaleString()+'원':'정산 완료')+'</span></div>'});
+ return h+'</div>';}
+function addE(){var n=document.getElementById("en").value.trim(),a=parseInt(document.getElementById("ea").value,10),p=document.getElementById("ep").value;if(n&&a>0){S.ex.push({n:n,a:a,p:p});save();draw();}}
+draw();
+</script>
+</body>
+</html>
