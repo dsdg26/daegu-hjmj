@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -212,15 +213,19 @@ function showAccount(){
 }
 async function saveToCloud(){
   if(!sb||!currentUser||!cloudReady)return;
+  const userId=currentUser.id;
+  const snapshot=clone(S);
   setCloudStatus("저장 중…");
   const {error}=await sb.from("trip_plans").upsert({
-    user_id:currentUser.id, data:S, updated_at:new Date().toISOString()
+    user_id:userId, data:snapshot, updated_at:new Date().toISOString()
   },{onConflict:"user_id"});
+  if(currentUser?.id!==userId)return;
   if(error){setCloudStatus("클라우드 저장 실패: "+error.message);return}
   setCloudStatus("☁️ 클라우드에 저장됨");
 }
 const save=()=>{
-  try{localStorage.setItem("dg2",JSON.stringify(S))}catch(e){}
+  // Supabase 사용 중에는 계정 간 데이터가 섞이지 않도록 브라우저 공용 캐시에 저장하지 않습니다.
+  if(!sb&&!currentUser){try{localStorage.setItem("dg2",JSON.stringify(S))}catch(e){}}
   if(currentUser&&cloudReady){
     clearTimeout(cloudSaveTimer);
     setCloudStatus("변경 사항 저장 대기 중…");
@@ -228,55 +233,66 @@ const save=()=>{
   }
 };
 async function handleSession(session){
-  if(handlingSession)return;
-  handlingSession=true;
+  const loadId=++sessionLoadId;
+  clearTimeout(cloudSaveTimer);
   currentUser=session?.user||null;
   cloudReady=false;
   showAccount();
-  if(!currentUser){handlingSession=false;return}
+  if(!currentUser){
+    S=clone(DEF);
+    render();
+    setCloudStatus("로그아웃됨 · 기본 일정 표시 중");
+    return;
+  }
+  const userId=currentUser.id;
   setCloudStatus("여행 데이터 불러오는 중…");
-  const {data,error}=await sb.from("trip_plans").select("data").eq("user_id",currentUser.id).maybeSingle();
+  const {data,error}=await sb.from("trip_plans").select("data").eq("user_id",userId).maybeSingle();
+  if(loadId!==sessionLoadId||currentUser?.id!==userId)return;
   if(error){
     setCloudStatus("불러오기 실패: "+error.message);
-    handlingSession=false;return;
+    return;
   }
-  if(data?.data && data.data.stops){
+  if(data?.data&&data.data.stops){
     S=data.data;
-    migrate();
-    render();
-    // migrate() updates the local cache; cloud remains the source of truth.
   }else{
-    const importGuest=confirm("이 계정에 저장된 여행이 없어요. 현재 브라우저의 여행 데이터를 새 계정으로 가져올까요?\\n취소를 누르면 기본 일정으로 시작합니다.");
-    if(!importGuest)S=clone(DEF);
-    migrate();
-    render();
+    // 새 계정은 다른 계정이나 게스트의 일정을 가져오지 않고 기본 일정으로 시작합니다.
+    S=clone(DEF);
   }
+  migrate();
+  render();
+  if(loadId!==sessionLoadId||currentUser?.id!==userId)return;
   cloudReady=true;
   await saveToCloud();
-  handlingSession=false;
 }
 async function authAction(kind){
-  if(!sb){setAuthStatus("아직 Supabase 설정이 필요해요. SETUP.md 안내에 따라 URL과 공개 anon key를 입력해 주세요.");return}
+  if(!sb){setAuthStatus("Supabase 설정이 필요해요. 프로젝트 URL과 공개 anon/publishable key를 확인해 주세요.");return}
   const email=$("#authEmail").value.trim(),password=$("#authPassword").value;
   if(!email){setAuthStatus("이메일을 입력해 주세요.");return}
   if(kind!=="reset"&&password.length<6){setAuthStatus("비밀번호는 6자 이상 입력해 주세요.");return}
   setAuthStatus("요청 처리 중…");
-  let result;
-  if(kind==="signup")result=await sb.auth.signUp({email,password});
-  else if(kind==="login")result=await sb.auth.signInWithPassword({email,password});
-  else result=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin});
-  if(result.error){setAuthStatus("오류: "+result.error.message);return}
-  if(kind==="signup"&&!result.data.session){
-    setAuthStatus("가입 요청 완료! 이메일 인증 링크를 확인한 뒤 로그인해 주세요.");
-  }else if(kind==="reset"){
-    setAuthStatus("비밀번호 재설정 안내 이메일을 보냈어요. 받은편지함을 확인해 주세요.");
-  }else{
-    setAuthStatus("로그인되었습니다.");
-    if(result.data.session)await handleSession(result.data.session);
+  try{
+    let result;
+    if(kind==="signup")result=await sb.auth.signUp({email,password});
+    else if(kind==="login")result=await sb.auth.signInWithPassword({email,password});
+    else result=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin});
+    if(result.error){setAuthStatus("오류: "+result.error.message);return}
+    if(kind==="signup"&&!result.data.session){
+      setAuthStatus("가입 요청 완료! 이메일 인증 링크를 확인한 뒤 로그인해 주세요.");
+    }else if(kind==="reset"){
+      setAuthStatus("비밀번호 재설정 안내 이메일을 보냈어요. 받은편지함을 확인해 주세요.");
+    }else{
+      setAuthStatus("로그인되었습니다.");
+      if(result.data.session)await handleSession(result.data.session);
+    }
+  }catch(error){
+    setAuthStatus("로그인 처리 중 오류: "+(error?.message||String(error)));
   }
 }
 if(sb){
-  sb.auth.getSession().then(({data})=>handleSession(data.session));
+  sb.auth.getSession().then(({data,error})=>{
+    if(error)setCloudStatus("로그인 상태 확인 실패: "+error.message);
+    else handleSession(data.session);
+  }).catch(error=>setCloudStatus("로그인 상태 확인 실패: "+(error?.message||String(error))));
   sb.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>handleSession(session),0)});
 }else{
   setAuthStatus("Supabase 설정 전이에요. 현재는 이 브라우저에만 저장됩니다.");
@@ -286,10 +302,11 @@ $("#loginBtn").addEventListener("click",()=>authAction("login"));
 $("#resetPwBtn").addEventListener("click",()=>authAction("reset"));
 $("#logoutBtn").addEventListener("click",async()=>{
   if(!sb)return;
+  setCloudStatus("로그아웃 중…");
   const {error}=await sb.auth.signOut();
   if(error){setCloudStatus("로그아웃 실패: "+error.message);return}
   await handleSession(null);
-  setAuthStatus("로그아웃했어요. 이 기기 화면에는 기본 일정만 표시됩니다.");
+  setAuthStatus("로그아웃했어요. 기본 일정만 표시됩니다.");
 });
 showAccount();
 function migrate(){
