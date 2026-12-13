@@ -197,10 +197,11 @@ const supabaseReady = !!(window.supabase && SUPABASE_URL.startsWith("https://") 
   !SUPABASE_ANON_KEY.includes("YOUR_SUPABASE"));
 const sb = supabaseReady ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
-let S;
-try{const v=JSON.parse(localStorage.getItem("dg2"));if(v&&v.stops)S=v}catch(e){}
-if(!S)S=clone(DEF);
-let currentUser=null, cloudReady=false, cloudSaveTimer=null, handlingSession=false;
+// Supabase 로그인 기능이 켜져 있으면 이전 브라우저 캐시를 계정 데이터로 사용하지 않습니다.
+// 로그인하지 않은 게스트 전용 모드에서만 기존 dg2 로컬 데이터를 불러옵니다.
+let S=clone(DEF);
+if(!sb){try{const v=JSON.parse(localStorage.getItem("dg2"));if(v&&v.stops)S=v}catch(e){}}
+let currentUser=null, cloudReady=false, cloudSaveTimer=null, sessionLoadId=0;
 
 function setAuthStatus(message){const el=$("#authStatus");if(el)el.textContent=message}
 function setCloudStatus(message){const el=$("#cloudStatus");if(el)el.textContent=message}
@@ -287,7 +288,8 @@ $("#logoutBtn").addEventListener("click",async()=>{
   if(!sb)return;
   const {error}=await sb.auth.signOut();
   if(error){setCloudStatus("로그아웃 실패: "+error.message);return}
-  currentUser=null;cloudReady=false;showAccount();setAuthStatus("로그아웃했어요. 이 브라우저의 임시 데이터는 유지됩니다.");
+  await handleSession(null);
+  setAuthStatus("로그아웃했어요. 이 기기 화면에는 기본 일정만 표시됩니다.");
 });
 showAccount();
 function migrate(){
@@ -295,7 +297,7 @@ function migrate(){
  if(!Array.isArray(S.kt)){const o=S.kt&&S.kt.out?S.kt:null;S.kt=o?[{id:1,name:"서혁준",out:{...o.out},back:{...o.back}},{id:2,name:"심민준",out:{...o.out,seat:""},back:{...o.back,seat:""}}]:clone(DEF.kt)}
  S.kt.forEach(k=>["out","back"].forEach(l=>{if(k[l].p===undefined)k[l].p=""}));
  S.friends=(S.friends||[]).map(f=>({...f,s:f.s||"hold"}));S.check=S.check||clone(DEF.check);S.memo=S.memo||"";S.v=4;save()}
-migrate();
+if(!sb)migrate();
 $("#stl").innerHTML=Object.keys(ADJ).map(n=>`<option value="${n}">`).join("");
 
 let tab="plan",editing=null,DR=null,RE=null,RD=null,pinFor=null,focus=null;
